@@ -195,7 +195,7 @@ export function configuration(config, policy, work, runtime = {}) {
       ignorePaths: ['**/node_modules/**', '**/bower_components/**', ...(policy.ignorePaths ?? [])],
       statusCheckWhen: { artifactError: 'always' }, statusCheckNames: { artifactError: 'renovate/artifacts' },
       draftPR: true, automerge: false, platformAutomerge: false, autoApprove: false,
-      dependencyDashboard: false, dependencyDashboardApproval: false,
+      dependencyDashboard: { enabled: false }, dependencyDashboardApproval: false,
       suppressNotifications: ['configErrorIssue'], configMigration: false,
       recreateWhen: 'never', pruneStaleBranches: false, vulnerabilityAlerts: { enabled: false },
       prConcurrentLimit: config.limit, branchConcurrentLimit: config.limit,

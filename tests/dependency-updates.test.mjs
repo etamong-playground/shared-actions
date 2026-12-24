@@ -108,6 +108,7 @@ test('configuration forces safety controls and capacity modes over presentation 
   assert.equal(result.force.automerge, false);
   assert.equal(result.force.platformAutomerge, false);
   assert.equal(result.force.recreateWhen, 'never');
+  assert.equal(result.force.dependencyDashboard.enabled, false);
   assert.equal(result.force.vulnerabilityAlerts.enabled, false);
   assert.deepEqual(result.force.gitIgnoredAuthors, []);
   assert.deepEqual(result.force.postUpgradeTasks.commands, []);

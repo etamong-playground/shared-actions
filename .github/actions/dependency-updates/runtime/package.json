@@ -3,12 +3,17 @@
   "private": true,
   "version": "0.0.0",
   "engines": {
-    "node": "^24.11.0"
+    "node": "^24.22.3"
   },
   "dependencies": {
-    "renovate": "44.221.1"
+    "renovate": "45.49.13"
   },
   "devDependencies": {
-    "pnpm": "10.28.0"
+    "pnpm": "10.34.10"
+  },
+  "overrides": {
+    "cacache": {
+      "glob": "14.0.9"
+    }
   }
 }

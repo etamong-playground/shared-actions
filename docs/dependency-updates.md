@@ -5,7 +5,7 @@ It creates draft PRs and refreshes eligible existing PRs; it never merges them o
 
 ## Prerequisites
 
-Use a trusted Linux or macOS runner with Node.js 24.11 or later in the 24.x line, npm, Python 3, make, a C++ compiler and Git 2.33 or later.
+Use a trusted Linux or macOS runner with Node.js 24.22.3 or later in the 24.x line, npm, Python 3, make, a C++ compiler and Git 2.33 or later.
 Install the caller's declared package-manager and Go versions before invoking the action.
 Each npm/pnpm project needs an exact `packageManager` pin, inherited from a workspace parent when appropriate; a run accepts one installed version per package manager.
 Managed npm/pnpm projects need a nonempty committed lockfile, and Go modules with versioned dependencies, including replacements, need a nonempty committed `go.sum`; missing artifacts are rejected before the native engine can skip regeneration.
@@ -52,7 +52,8 @@ Use HTTPS without embedded credentials, query or fragment, and include the trail
 Policy accepts only `commitMessagePrefix`, `commitMessageAction`, `prBodyTemplate`, `ignoreDeps` and `ignorePaths`.
 Repository Renovate configuration is ignored; a policy cannot enable commands, install hooks, plugins, automerge, auto-approval or additional managers.
 Secrets remain runtime values and are excluded from generated policy files, captured worker output and retained caches.
-Engine dependencies are locked to Renovate 44.221.1; setup installs with hooks disabled and compiles the locked RE2 source directly.
+Engine dependencies are locked to Renovate 45.49.13.
+Setup installs with hooks disabled and compiles the locked RE2 source directly.
 This trusted engine build does not enable dependency lifecycle scripts.
 
 Minor/patch updates are grouped separately for npm and Go; majors remain separate.
