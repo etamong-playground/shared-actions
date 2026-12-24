@@ -10,6 +10,7 @@ import { configuration, inputs } from '../.github/actions/dependency-updates/pol
 import { childEnvironment } from '../.github/actions/dependency-updates/run.mjs';
 import { validateTools } from '../.github/actions/dependency-updates/tools.mjs';
 import { runCommand } from '../.github/actions/dependency-updates/process.mjs';
+import workerPackage from '../.github/actions/dependency-updates/runtime/package.json' with { type: 'json' };
 
 const action = resolve('.github/actions/dependency-updates');
 const runtime = join(action, 'runtime/node_modules');
@@ -38,6 +39,15 @@ test('the actual pinned engine validates normal and maintenance configurations w
     assert.ok(records.some(record => record.msg === 'Config validated successfully against 1 file(s)'));
     assert.deepEqual(records.filter(record => record.level >= 40), [], 'Validator warnings are failures even when its exit status is zero');
   }
+});
+
+test('native package cache verification preserves live entries', async t => {
+  const root = await fixture(t);
+  const { PackageCacheFile } = await native('util/cache/package/impl/file.js');
+  const cache = PackageCacheFile.create(root);
+  await cache.set('npm', 'fixture', { version: '1.0.0' }, 60);
+  await cache.destroy();
+  assert.deepEqual(await PackageCacheFile.create(root).get('npm', 'fixture'), { version: '1.0.0' });
 });
 
 test('native HTTP credential selection retains the caller and bounds package/source readers', async () => {
@@ -105,7 +115,7 @@ for (const manager of ['npm', 'pnpm']) test(`native npm manifest update and ${ma
   }
   const consumer = join(root, 'consumer');
   await mkdir(consumer);
-  const original = JSON.stringify({ name: 'fixture-consumer', private: true, version: '1.0.0', ...(manager === 'pnpm' ? { packageManager: 'pnpm@10.28.0' } : {}), dependencies: { 'fixture-dep': `file:${packages[0]}` } }, null, 2) + '\n';
+  const original = JSON.stringify({ name: 'fixture-consumer', private: true, version: '1.0.0', ...(manager === 'pnpm' ? { packageManager: `pnpm@${workerPackage.devDependencies.pnpm}` } : {}), dependencies: { 'fixture-dep': `file:${packages[0]}` } }, null, 2) + '\n';
   await writeFile(join(consumer, 'package.json'), original);
   const env = { ...process.env, npm_config_cache: join(root, 'npm-cache') };
   const pm = manager === 'npm' ? ['npm', ['install', '--package-lock-only', '--ignore-scripts', '--offline', '--no-audit']] : [process.execPath, [join(runtime, 'pnpm/bin/pnpm.cjs'), 'install', '--lockfile-only', '--ignore-scripts', '--offline', '--store-dir', join(root, 'pnpm-store')]];

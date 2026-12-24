@@ -54,6 +54,7 @@ test('pinned worker maintains an existing PR at capacity, refuses new branches a
   const { platformScmImpls } = await native('modules/platform/scm.js');
   const { default: platforms } = await native('modules/platform/api.js');
   const { setPlatformApi } = await native('modules/platform/index.js');
+  const { maxBodyLength } = await native('modules/platform/github/index.js');
   const { init, getProblems } = await native('logger/index.js');
   await init();
   const { setCount } = await native('workers/global/limits.js');
@@ -63,6 +64,7 @@ test('pinned worker maintains an existing PR at capacity, refuses new branches a
   let updates = 0;
   const artifactStates = new Map();
   const fake = new Proxy({
+    maxBodyLength,
     labelCharLimit: () => 50,
     getBranchPr: async name => name === branch ? pr : null,
     findPr: async () => null,
