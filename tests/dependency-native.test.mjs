@@ -115,24 +115,49 @@ for (const manager of ['npm', 'pnpm']) test(`native npm manifest update and ${ma
   }
   const consumer = join(root, 'consumer');
   await mkdir(consumer);
-  const original = JSON.stringify({ name: 'fixture-consumer', private: true, version: '1.0.0', ...(manager === 'pnpm' ? { packageManager: `pnpm@${workerPackage.devDependencies.pnpm}` } : {}), dependencies: { 'fixture-dep': `file:${packages[0]}` } }, null, 2) + '\n';
+  const original = JSON.stringify({
+    name: 'fixture-consumer', private: true, version: '1.0.0',
+    ...(manager === 'pnpm' ? { packageManager: `pnpm@${workerPackage.devDependencies.pnpm}` } : {}),
+    scripts: { preinstall: 'node hook.cjs' },
+    dependencies: { 'fixture-dep': `file:${packages[0]}` },
+  }, null, 2) + '\n';
   await writeFile(join(consumer, 'package.json'), original);
+  await writeFile(join(consumer, 'hook.cjs'), "require('node:fs').writeFileSync(__dirname + '/hook-ran', 'unexpected')");
   const env = { ...process.env, npm_config_cache: join(root, 'npm-cache') };
   const pm = manager === 'npm' ? ['npm', ['install', '--package-lock-only', '--ignore-scripts', '--offline', '--no-audit']] : [process.execPath, [join(runtime, 'pnpm/bin/pnpm.cjs'), 'install', '--lockfile-only', '--ignore-scripts', '--offline', '--store-dir', join(root, 'pnpm-store')]];
   command(pm[0], pm[1], { cwd: consumer, env });
   const { updateDependency } = await native('modules/manager/npm/update/index.js');
-  const changed = updateDependency({ fileContent: original, packageFile: 'package.json', upgrade: { depType: 'dependencies', depName: 'fixture-dep', currentValue: `file:${packages[0]}`, newValue: `file:${packages[1]}` } });
+  const upgrade = { depType: 'dependencies', depName: 'fixture-dep', currentValue: `file:${packages[0]}`, newValue: `file:${packages[1]}` };
+  const changed = updateDependency({ fileContent: original, packageFile: 'package.json', upgrade });
   assert.equal(JSON.parse(changed).dependencies['fixture-dep'], `file:${packages[1]}`);
   await writeFile(join(consumer, 'package.json'), changed);
-  command(pm[0], pm[1], { cwd: consumer, env });
+  const { GlobalConfig } = await native('config/global.js');
+  const { getCustomEnv, setCustomEnv } = await native('util/env.js');
+  const { generateLockFile } = await native(`modules/manager/npm/post-update/${manager}.js`);
+  const previousEnv = getCustomEnv();
+  const previousConfig = GlobalConfig.get();
+  t.after(() => { setCustomEnv(previousEnv); GlobalConfig.set(previousConfig); });
+  const settings = configuration(inputs(input), {}, { managers: ['npm'], count: 0 });
+  GlobalConfig.set({ ...settings, localDir: consumer, cacheDir: join(root, 'cache') });
+  setCustomEnv({ PATH: `${join(runtime, '.bin')}:${process.env.PATH}`, HOME: root, npm_config_offline: 'true' });
+  if (manager === 'pnpm') await writeFile(join(consumer, '.pnpmfile.cjs'), "require('./hook.cjs')");
   const lock = join(consumer, manager === 'npm' ? 'package-lock.json' : 'pnpm-lock.yaml');
-  const contents = await readFile(lock, 'utf8');
+  const generate = async () => {
+    const result = manager === 'npm'
+      ? await generateLockFile('.', {}, 'package-lock.json', settings.force, [upgrade])
+      : await generateLockFile('.', {}, settings.force, [upgrade]);
+    assert.ok(result.lockFile, 'Native lock generation failed');
+    assert.equal(await readFile(lock, 'utf8'), result.lockFile);
+    await assert.rejects(readFile(join(consumer, 'hook-ran')), { code: 'ENOENT' });
+    return result.lockFile;
+  };
+  const contents = await generate();
   const integrity = 'sha512-' + createHash('sha512').update(await readFile(packages[1])).digest('base64');
   assert.ok(contents.includes(integrity));
-  command(pm[0], pm[1], { cwd: consumer, env });
-  assert.equal(await readFile(lock, 'utf8'), contents, 'Repeated artifact generation is unchanged');
+  assert.equal(await generate(), contents, 'Repeated artifact generation is unchanged');
   if (manager === 'npm') command('npm', ['ci', '--ignore-scripts', '--offline', '--no-audit'], { cwd: consumer, env });
-  else command(process.execPath, [join(runtime, 'pnpm/bin/pnpm.cjs'), 'install', '--frozen-lockfile', '--ignore-scripts', '--offline', '--store-dir', join(root, 'pnpm-store')], { cwd: consumer, env });
+  else command(process.execPath, [join(runtime, 'pnpm/bin/pnpm.cjs'), 'install', '--frozen-lockfile', '--ignore-scripts', '--ignore-pnpmfile', '--offline', '--store-dir', join(root, 'pnpm-store')], { cwd: consumer, env });
+  await assert.rejects(readFile(join(consumer, 'hook-ran')), { code: 'ENOENT' });
   assert.equal(command(process.execPath, ['-e', "console.log(require('fixture-dep'))"], { cwd: consumer }), '2');
 });
 
